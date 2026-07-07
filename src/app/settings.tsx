@@ -16,6 +16,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BottomTabInset, Colors, MaxContentWidth, Spacing } from '@/constants/theme';
 import * as capture from '@/services/capture';
+import { discoverServers, type DiscoveredServer } from '@/services/discovery';
 import { getBucketId, useSettingsStore } from '@/store/settingsStore';
 
 export default function SettingsScreen() {
@@ -27,12 +28,41 @@ export default function SettingsScreen() {
   const [hostDraft, setHostDraft] = useState(settings.hostname);
   const [testResult, setTestResult] = useState<string | null>(null);
   const [permissionGranted, setPermissionGranted] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scanProgress, setScanProgress] = useState<[number, number] | null>(null);
+  const [discovered, setDiscovered] = useState<DiscoveredServer[] | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       setPermissionGranted(capture.isPermissionGranted());
     }, []),
   );
+
+  const onScan = async () => {
+    setScanning(true);
+    setScanError(null);
+    setDiscovered(null);
+    setScanProgress(null);
+    try {
+      const servers = await discoverServers((checked, total) =>
+        setScanProgress([checked, total]),
+      );
+      setDiscovered(servers);
+    } catch (err) {
+      setScanError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setScanning(false);
+      setScanProgress(null);
+    }
+  };
+
+  const onPickServer = (server: DiscoveredServer) => {
+    setUrlDraft(server.url);
+    settings.setServerUrl(server.url);
+    setTestResult(`✓ Using ${server.info.hostname} (ActivityWatch ${server.info.version})`);
+    setDiscovered(null);
+  };
 
   const onTest = async () => {
     const url = urlDraft.trim().replace(/\/+$/, '');
@@ -57,6 +87,40 @@ export default function SettingsScreen() {
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           <ThemedText type="title">Settings</ThemedText>
+
+          <Pressable
+            onPress={onScan}
+            disabled={scanning}
+            style={({ pressed }) => [
+              styles.button,
+              { backgroundColor: colors.backgroundElement, opacity: scanning ? 0.5 : pressed ? 0.7 : 1 },
+            ]}>
+            <ThemedText type="smallBold">
+              {scanning
+                ? scanProgress
+                  ? `Scanning… ${scanProgress[0]}/${scanProgress[1]}`
+                  : 'Scanning…'
+                : '🔍 Find server on my network'}
+            </ThemedText>
+          </Pressable>
+          {scanError && <ThemedText type="small">{scanError}</ThemedText>}
+          {discovered !== null && discovered.length === 0 && (
+            <ThemedText type="small">
+              No ActivityWatch server found. Is the PC on and listening on the LAN
+              (host = "0.0.0.0" in aw-server.toml)? You can still type the address manually below.
+            </ThemedText>
+          )}
+          {discovered !== null &&
+            discovered.map((s) => (
+              <Pressable key={s.url} onPress={() => onPickServer(s)}>
+                <ThemedView type="backgroundElement" style={styles.card}>
+                  <ThemedText type="smallBold">{s.info.hostname}</ThemedText>
+                  <ThemedText type="small">
+                    {s.url} — ActivityWatch {s.info.version} — tap to use
+                  </ThemedText>
+                </ThemedView>
+              </Pressable>
+            ))}
 
           <View style={styles.field}>
             <ThemedText type="small">AW SERVER URL</ThemedText>

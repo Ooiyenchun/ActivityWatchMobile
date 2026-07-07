@@ -22,8 +22,11 @@ async function request(
 }
 
 /** Quick health check; throws if the server is unreachable. */
-export async function getServerInfo(baseUrl: string): Promise<AWServerInfo> {
-  const res = await request(baseUrl, '/info');
+export async function getServerInfo(
+  baseUrl: string,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+): Promise<AWServerInfo> {
+  const res = await request(baseUrl, '/info', {}, timeoutMs);
   if (!res.ok) throw new Error(`Server responded ${res.status}`);
   return (await res.json()) as AWServerInfo;
 }
