@@ -24,6 +24,12 @@ own bucket, right next to your desktop activity on the AW timeline.
   so flaky networks can't lose data.
 - State: Zustand (+ MMKV persistence). UI: Expo Router, three tabs (Today / Sync / Settings).
 
+## Download
+
+Grab the latest APK from [Releases](https://github.com/Ooiyenchun/ActivityWatchMobile/releases)
+and sideload it (use v1.0.2 or newer — v1.0.1 cannot sync). Builds target `arm64-v8a`
+(any Android phone from ~2017 onward).
+
 ## Requirements
 
 - Android phone (iOS cannot expose other apps' usage — Apple doesn't allow it)
@@ -38,6 +44,16 @@ npm install
 npx expo prebuild --platform android
 npx expo run:android        # dev client on a USB-connected phone
 ```
+
+Standalone release APK (R8-minified, arm64-only, ~34 MB):
+
+```bash
+cd android
+./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+# output: android/app/build/outputs/apk/release/app-release.apk
+```
+
+Note: releases allow cleartext HTTP on purpose — the ActivityWatch server is HTTP-only.
 
 In the app: grant **Usage access** when prompted, set your PC's address
 (e.g. `http://192.168.1.10:5600`) in **Settings**, hit **Sync**.
